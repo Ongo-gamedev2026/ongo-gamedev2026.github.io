@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-25T19:27:56.031Z",
+  "updated": "2026-11-29T18:16:09.867Z",
   "records": [
     {
       "repo": "game-01",
@@ -522,6 +522,50 @@
       "url": "https://github.com/Ongo-gamedev2026/game-07/releases/tag/week5-v1",
       "notes": "## 🛠 패치노트 · 게임 ver3\n- 바뀐 점: \n",
       "recorded_at": "2026-11-24T05:09:53.690Z"
+    },
+    {
+      "repo": "game-07",
+      "tag": "week5-v2",
+      "week": 5,
+      "version": 2,
+      "published_at": "2026-11-29T12:58:50Z",
+      "url": "https://github.com/Ongo-gamedev2026/game-07/releases/tag/week5-v2",
+      "name": "5주차 v2 제출 · 완성 게임 ver3 (Gemini)",
+      "notes": "## 🛠 패치노트 · 게임 ver3\n- 바뀐 점: \n",
+      "recorded_at": "2026-11-29T18:16:09.546Z"
+    },
+    {
+      "repo": "game-07",
+      "tag": "week5-v3",
+      "week": 5,
+      "version": 3,
+      "published_at": "2026-11-29T13:07:16Z",
+      "url": "https://github.com/Ongo-gamedev2026/game-07/releases/tag/week5-v3",
+      "name": "5주차 v3 제출 · 완성 게임 ver4 (Gemini)",
+      "notes": "## 🛠 패치노트 · 게임 ver4\n- 바뀐 점: \n",
+      "recorded_at": "2026-11-29T18:16:09.546Z"
+    },
+    {
+      "repo": "game-07",
+      "tag": "week5-v4",
+      "week": 5,
+      "version": 4,
+      "published_at": "2026-11-29T15:03:59Z",
+      "url": "https://github.com/Ongo-gamedev2026/game-07/releases/tag/week5-v4",
+      "name": "5주차 v4 제출 · 완성 게임 ver3 (Antigravity)",
+      "notes": "## 🛠 패치노트 · 게임 ver3\n- 바뀐 점: \n",
+      "recorded_at": "2026-11-29T18:16:09.546Z"
+    },
+    {
+      "repo": "game-07",
+      "tag": "week5-v5",
+      "week": 5,
+      "version": 5,
+      "published_at": "2026-11-29T15:18:11Z",
+      "url": "https://github.com/Ongo-gamedev2026/game-07/releases/tag/week5-v5",
+      "name": "5주차 v5 제출",
+      "notes": "## 🛠 패치노트 · 게임 ver3\n### ✨ 새로 추가\n- 상자의 보상 중 마법 스킬 강화를 추가하고 마법서가 들어있는 상자를 열면 3가지의 선택지 중 1가지를 선택하여 획득이 가능한 기능을 추가하였다.\n### 🔧 바뀐 점\n- 스테이지 1의 길이를 줄이고 마법서가 있는 방에 들어가기 전까지 가지고 마법의 약점인 속성만 가진 몬스터가 등장하도록 변경하였다.\n### 🐞 고친 버그\n- '젖음' 효과의 이미지와 물 원소의 이미지가 동일하던 버그를 수정하여 헷갈릴 요소를 제거하였다.\n",
+      "recorded_at": "2026-11-29T18:16:09.545Z"
     },
     {
       "repo": "game-08",
