@@ -291,6 +291,15 @@ textarea.wr-ai-paste.mono{max-height:220px;overflow:auto!important}
 }
 .wr-ver-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
 .wr-ver-row input{width:64px;font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:8px}
+.wr-sel{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.wr-updrop{margin:10px 0 8px;cursor:default}
+.wr-updrop.on{border-color:#6258d8;background:#f0eeff}
+.wr-upsum{background:#f8f8fd;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
+.wr-upfiles{margin:6px 0 4px;padding-left:18px;max-height:220px;overflow:auto;font-size:13px;line-height:1.7}
+.wr-upfiles span{color:var(--sub);margin-left:6px}
+.wr-upcheck{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;background:#effaf3;border:1px solid #bfe8cc}
+.wr-upcheck:has(ul){background:#fff7e6;border-color:#f4d48a}
+.wr-upcheck ul{margin:6px 0 0;padding-left:18px;line-height:1.7;font-size:13.5px}
 .wr-paste{border:2px dashed #b9b4ef;border-radius:12px;padding:14px;text-align:center;color:var(--sub);font-size:14px;cursor:text;outline:none}
 .wr-paste:focus{border-color:#6258d8;background:#f6f5ff}
 .wr-paste label.btn{cursor:pointer}
@@ -327,6 +336,7 @@ function label(st){ return `학생 ${st.no}` + (st.nickname ? ` · ${st.nickname
 function stuIdx(st){ return S.students.indexOf(st); }
 function findStu(repo){ return S.students.find(s => s.repo === repo); }
 function findWeek(n){ return S.weeks.find(w => w.week === +n); }
+function wkName(w){ return (w && w.label) || `${w ? w.week : ""}주차`; }   // label이 있으면 'N주차' 대신 그 이름 (예: 🏁 마지막 업그레이드)
 function subs(repo, week){
   return S.recs.filter(r => r.repo === repo && r.week === +week).sort((a,b) => a.version - b.version);
 }
@@ -372,13 +382,13 @@ function renderSide(route){
   const wk = S.weeks.map(w => `
     <div class="wk ${open.has(w.week) ? "open" : ""}" data-w="${w.week}">
       <button class="wk-btn ${route.name==="week" && +route.week===w.week ? "on":""}" data-toggle="${w.week}">
-        <span class="caret">▶</span><b>${w.week}주차</b><span class="t">${esc(w.title)}</span>
+        <span class="caret">▶</span><b>${wkName(w)}</b><span class="t">${esc(w.title)}</span>
       </button>
       <div class="wk-list">
-        <a href="#/week/${w.week}" class="${route.name==="week" && +route.week===w.week ? "on":""}">📋 ${w.week}주차 전체 보기</a>
+        <a href="#/week/${w.week}" class="${route.name==="week" && +route.week===w.week ? "on":""}">📋 ${wkName(w)} 전체 보기</a>
         ${S.students.map(st => { const s = state(st.repo, w.week);
           const on = route.name==="detail" && +route.week===w.week && route.repo===st.repo;
-          return `<a href="#/week/${w.week}/${esc(st.repo)}" class="${on?"on":""}"><i class="dot ${s.cls}"></i>${w.week}주차 ${esc(label(st))}</a>`; }).join("")}
+          return `<a href="#/week/${w.week}/${esc(st.repo)}" class="${on?"on":""}"><i class="dot ${s.cls}"></i>${w.label ? "🏁" : wkName(w)} ${esc(label(st))}</a>`; }).join("")}
       </div>
     </div>`).join("");
   const rosterTxt = S.roster ? `명단 불러옴 (${Object.keys(S.roster).length}명)<br><button data-roster-clear>명단 지우기</button>`
@@ -487,13 +497,13 @@ function startTown(scene, repo){
   const arcade = v => Town.openArcade(`${hubUrl(st)}versions.html${v ? "?v="+encodeURIComponent(v) : ""}`, `${label(st)}의 게임`);
   const writeAt = (w, i) => { location.hash = `#/write/${w.week}/${st.repo}/${i}`; };
   const writeMenu = (w, back) => w.docs.length === 1 ? writeAt(w, 0)
-    : Town.say([`${w.week}주차 · 어떤 글을 쓸까요?`], w.docs.map((d, i) => ({label:d.name, fn:() => writeAt(w, i)})).concat([{label:"그만두기"}]));
+    : Town.say([`${wkName(w)} · 어떤 글을 쓸까요?`], w.docs.map((d, i) => ({label:d.name, fn:() => writeAt(w, i)})).concat([{label:"그만두기"}]));
   const actions = {
     houseInfo: i => { const s = S.students[i]; if(!s) return null; const n = doneCount(s.repo);
       return { title:`🏠 ${label(s)}의 집`, sub: n ? `지금까지 ${n}개 주차를 제출했어요. 들어가 볼까요?` : "아직 제출한 주차가 없어요. 들어가 볼까요?" }; },
     enterHouse: i => { location.hash = `#/house/${S.students[i].repo}`; },
     openMaterials: () => open(S.cfg.materialsUrl),
-    boardText: () => "제출 인원 · " + S.weeks.map(w => `${w.week}주 ${countDone(w)}/${S.students.length}`).join("  "),
+    boardText: () => "제출 인원 · " + S.weeks.map(w => `${w.label ? "🏁" : w.week + "주"} ${countDone(w)}/${S.students.length}`).join("  "),
     openStatus: () => { location.hash = "#/status"; },
     frame: n => { const w = findWeek(n), s = state(st.repo, n);
       const line2 = s.last ? `${s.text} · ${fmtFull(s.last.published_at)}${s.list.length > 1 ? ` (제출 ${s.list.length}회)` : ""}` : "아직 제출하지 않은 빈 액자예요.";
@@ -502,10 +512,10 @@ function startTown(scene, repo){
                    {label:`📮 v${s.next} 제출하기`, fn:() => { location.hash = `#/write/${n}/${st.repo}/0`; }} ];
       if(w.game && s.last) ch.push({label:"🎮 이 주차 게임 플레이", fn:() => arcade(s.last.tag)});
       ch.push({label:"닫기"});
-      Town.say([`🖼️ ${n}주차 · ${w.title}`, line2], ch); },
+      Town.say([`🖼️ ${wkName(w)} · ${w.title}`, line2], ch); },
     arcade: () => Town.say(["🎮 게임기예요. 내 게임을 버전별로 플레이할 수 있어요."], [{label:"▶ 플레이", fn:() => arcade()}, {label:"⬆️ 게임 올리기", fn:() => open(`${repoUrl(st)}/upload/main/play`)}, {label:"그만두기"}]),
     desk: () => Town.say(["✏️ 책상이에요. 무엇을 할까요?"], [
-      {label:"과제 쓰기", fn:() => Town.say(["몇 주차 과제를 쓸까요?"], S.weeks.map(w => ({label:`${w.week}주차 · ${w.docs[0].name}${w.docs.length>1?" 외":""}`, fn:() => writeMenu(w)})).concat([{label:"그만두기"}]))},
+      {label:"과제 쓰기", fn:() => Town.say(["몇 주차 과제를 쓸까요?"], S.weeks.map(w => ({label:`${wkName(w)} · ${w.docs[0].name}${w.docs.length>1?" 외":""}`, fn:() => writeMenu(w)})).concat([{label:"그만두기"}]))},
       {label:"⬆️ 게임 올리기", fn:() => open(`${repoUrl(st)}/upload/main/play`)},
       {label:"📁 내 저장소 열기", fn:() => open(repoUrl(st))},
       {label:"그만두기"}])
@@ -529,8 +539,8 @@ function startTown(scene, repo){
 function viewWeek(n){
   const w = findWeek(n); if(!w) return `<div class="empty">없는 주차예요.</div>`;
   const all = S.students.map(s => s.repo).join(",");
-  return `<div class="crumb"><a href="#/">홈</a> › ${w.week}주차</div>
-    <div class="row-head"><h2>${w.week}주차 · ${esc(w.title)} <em>${countDone(w)}/${S.students.length}</em></h2></div>
+  return `<div class="crumb"><a href="#/">홈</a> › ${wkName(w)}</div>
+    <div class="row-head"><h2>${wkName(w)} · ${esc(w.title)} <em>${countDone(w)}/${S.students.length}</em></h2></div>
     <p style="margin:-8px 0 18px;color:var(--sub)">성과물: ${esc(w.output)}</p>
     <div class="btns" style="margin-bottom:20px">
       <a class="btn" href="#/print/${w.week}/${all}/latest">🖨 전체 출력 (최신 제출본)</a>
@@ -546,13 +556,13 @@ function viewDetail(n, repo){
                              : `<li style="color:var(--sub)">아직 제출하지 않았어요.</li>`;
   const verOpts = [`<option value="main">작성 중 (최신 저장본)</option>`]
     .concat(s.list.slice().reverse().map(r => `<option value="${esc(r.tag)}">v${r.version} 제출본 (${fmt(r.published_at)})</option>`)).join("");
-  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${w.week}주차</a> › ${esc(label(st))}</div>
+  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${wkName(w)}</a> › ${esc(label(st))}</div>
     <div class="detail-top">
       ${thumbHTML(st, `<span class="pill ${s.cls}"><i></i>${s.text}</span>`)}
       <div class="detail-info">
         <span class="badge ${s.cls}">${s.text}</span>
         <h1>${esc(label(st))}</h1>
-        <p class="topic">${w.week}주차 · ${esc(w.title)} — 성과물: ${esc(w.output)}</p>
+        <p class="topic">${wkName(w)} · ${esc(w.title)} — 성과물: ${esc(w.output)}</p>
         <ul class="history">${hist}</ul>
         <div class="btns">
           <a class="btn primary" href="#/write/${w.week}/${esc(st.repo)}/0">✏️ 작성하기 · 제출하기</a>
@@ -573,7 +583,7 @@ function viewDetail(n, repo){
 }
 
 function viewStatus(){
-  const head = S.weeks.map(w => `<th>${w.week}주차<br><span style="font-weight:400">${countDone(w)}/${S.students.length}</span></th>`).join("");
+  const head = S.weeks.map(w => `<th>${wkName(w)}<br><span style="font-weight:400">${countDone(w)}/${S.students.length}</span></th>`).join("");
   const rows = S.students.map(st => `<tr><td>${esc(label(st))}</td>${S.weeks.map(w => { const s = state(st.repo, w.week);
       return `<td><a class="badge ${s.cls}" href="#/week/${w.week}/${esc(st.repo)}">${s.last ? "v"+s.last.version+" · "+fmt(s.last.published_at) : "–"}</a></td>`; }).join("")}</tr>`).join("");
   return `<div class="crumb"><a href="#/">홈</a> › 전체 현황</div>
@@ -585,7 +595,7 @@ function viewPrint(n, repos, ver, docIdx){
   const w = findWeek(n); if(!w) return `<div class="empty">없는 주차예요.</div>`;
   const list = repos.split(",").map(findStu).filter(Boolean);
   const d = w.docs[+docIdx || 0];
-  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${w.week}주차</a> › 출력</div>
+  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${wkName(w)}</a> › 출력</div>
     <div class="print-bar">
       <button class="btn primary" onclick="window.print()">🖨 인쇄하기 (Ctrl+P)</button>
       <a class="btn" href="javascript:history.back()">← 돌아가기</a>

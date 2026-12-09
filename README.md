@@ -34,6 +34,15 @@
 
 처음 한 번은 조직 설정에서 fine-grained 토큰을 허용해야 할 수 있어요: **조직 Settings → Personal access tokens → Settings → Allow access via fine-grained personal access tokens**. '승인 필요'로 두면 만든 열쇠를 **Pending requests**에서 승인해야 써져요.
 
+## 🏁 마지막 업그레이드 (왼쪽 메뉴 · 5주차와 별도 공간)
+- `weeks.json`의 `week: 7` 항목이에요. `label`이 있어서 메뉴·화면에는 "7주차" 대신 **🏁 마지막 업그레이드**로 보여요. 제출 태그는 `week7-v1` 형식이에요.
+- 작성 문서는 학생 저장소의 `devlog/final-upgrade.md`예요. 학생 저장소에 아직 없으면 빈 양식이 나오고, 💾 저장하면 그때 만들어져요.
+- 6·11단계(5주차)는 게임 html **파일 하나**만 `play/index.html`로 올리지만, 여기서는 **게임 폴더 전체**(html + 그림·소리·글꼴·css·js)를 학생 저장소 `play/` 폴더에 **한 번의 커밋**으로 올려요. 시작 파일(`game.html`)은 `play/index.html`이 되고, 예전 `play/`에 있던 파일 중 이번에 없는 것은 지워져요.
+- 폴더를 고르면 자동으로 **점검**해요: 코드가 부르는 파일이 없는 경우, 대소문자가 다른 경우(내 PC에선 되지만 사이트에선 안 나옴), `/`·`C:\`로 시작하는 경로. 고른 그림·소리 파일 이름은 개발일지 2️⃣ 표에 자동으로 들어가요.
+- 올리지 않는 파일: `game-backup.html`, `patchnote.txt`, `.md`·Word 파일, 숨김 파일, 25MB 넘는 파일. 전체는 300개·60MB까지.
+- 열쇠는 지금 쓰는 열쇠(Contents 읽기·쓰기) 그대로 쓰면 돼요.
+- 참고: 학생 게임 페이지(`versions.html`)의 **최신 버전**은 폴더째 잘 나와요. 그보다 **예전 버전**을 다시 플레이할 때는 html만 불러와서, 폴더로 올린 버전이 예전 버전이 되면 그림·소리가 빠져 보일 수 있어요. 버전 목록에는 "7주차 v1"로 보여요.
+
 ## 제출 기록
 - `.github/workflows/collect.yml`이 15분마다 학생 저장소의 릴리스(`week2-v1` 형식)를 확인해요.
 - 바로 반영하려면 **Actions → 제출 기록 모으기 → Run workflow**를 누르세요.
