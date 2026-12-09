@@ -408,6 +408,7 @@ async function load(){
       if(r.ok) text = await r.text(); else if(r.status !== 404) throw new Error(r.status);
     }
   }catch(e){ box.innerHTML = `<div class="empty">문서를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>`; return; }
+  if(text == null && W.doc.path === UPG_DOC) text = UPG_MD;      // 학생 저장소에 아직 없으면 빈 양식으로 시작해요 (저장하면 만들어져요)
   if(text == null){ box.innerHTML = `<div class="empty">아직 문서가 없어요. 선생님께 알려 주세요.</div>`; return; }
   W.segs = parseMd(text);
   const pre = W.doc.path === PLAN_PATH ? await prepPlan() : 0;
@@ -427,7 +428,7 @@ async function save(quiet){
       if(g.ok) W.sha = (await g.json()).sha;
     }
     const who = !stuKey(W.st.repo) && isTeacher() ? "선생님 코멘트·수정" : "저장";
-    const body = { message:`${W.w.week}주차 ${W.doc.name} ${who} (사이트에서)`, content:b64enc(toMd()), branch:"main" };
+    const body = { message:`${wkName(W.w)} ${W.doc.name} ${who} (사이트에서)`, content:b64enc(toMd()), branch:"main" };
     if(W.sha) body.sha = W.sha;
     const r = await gh(`${repoPath()}/contents/${encodeURI(W.doc.path)}`, { method:"PUT", body:JSON.stringify(body), headers:{ "Content-Type":"application/json" } });
     if(r.status === 409 || r.status === 422){ setStatus("다른 곳에서 이 문서가 바뀌었어요. 내 내용을 복사해 두고 새로고침해 주세요.", "err"); return false; }
@@ -451,11 +452,11 @@ async function openSubmit(){
   if(!getKey(W.st.repo)){ setStatus("먼저 위에서 열쇠를 넣어 주세요", "err"); document.getElementById("wrKey").scrollIntoView({ behavior:"smooth" }); return; }
   let v;
   try{ v = await nextVersion(); }catch(e){ setStatus("제출 기록을 확인하지 못했어요. 열쇠를 확인해 주세요.", "err"); return; }
-  const memo = FINAL_WEEKS.includes(W.w.week) && onDevlog5() ? patchMd(logVer())
+  const memo = (FINAL_WEEKS.includes(W.w.week) || UPG_WEEKS.includes(W.w.week)) && onDevlog5() ? patchMd(logVer())
     : W.w.game ? "## 🛠 패치노트\n- 바뀐 점: \n- 고친 버그: \n- 다음 버전에서 할 일: " : "## 📝 제출 메모\n- 이번에 쓴 내용: \n- 선생님께 질문: ";
   const dlg = document.createElement("div"); dlg.className = "wr-modal";
   dlg.innerHTML = `<div class="wr-dialog" role="dialog" aria-modal="true">
-    <h3>📮 ${W.w.week}주차 v${v} 제출하기</h3>
+    <h3>📮 ${wkName(W.w)} v${v} 제출하기</h3>
     <p>지금 저장된 내용이 <b>v${v}</b>로 제출돼요. 제출한 버전은 바꿀 수 없고, 고치고 싶으면 다음에 v${v + 1}로 다시 제출하면 돼요.</p>
     <label class="wr-label">${W.w.game ? "패치노트" : "제출 메모"}</label>
     <textarea class="wr-in" rows="5"></textarea>
@@ -473,7 +474,7 @@ async function openSubmit(){
     if(W.dirty && !(await save(true))){ msg.textContent = "저장에 실패해서 제출하지 않았어요."; btn.disabled = false; return; }
     try{
       const r = await gh(`${repoPath()}/releases`, { method:"POST", headers:{ "Content-Type":"application/json" },
-        body:JSON.stringify({ tag_name:`week${W.w.week}-v${v}`, target_commitish:"main", name:`${W.w.week}주차 v${v} 제출`, body:memoEl.value }) });
+        body:JSON.stringify({ tag_name:`week${W.w.week}-v${v}`, target_commitish:"main", name:`${wkName(W.w)} v${v} 제출`, body:memoEl.value }) });
       if(r.status === 422){ msg.textContent = `이미 v${v}가 제출되어 있어요. 창을 닫고 다시 눌러 주세요.`; btn.disabled = false; return; }
       if(!r.ok) throw new Error(r.status);
       dlg.querySelector(".wr-dialog").innerHTML = `<h3>🎉 v${v} 제출 완료!</h3><p>메인 사이트 액자에는 최대 1시간 뒤에 표시돼요.</p>
@@ -1617,12 +1618,11 @@ function mountGame(){
    ⑥ 완성 버전 올리기: play/index.html + game.json(게임 소개) + 패치노트로 제출 · 썸네일
    ⑦~⑪ Antigravity로 더 만들기 → patchnote.txt 반영 → 폴더의 game.html을 다음 버전으로 올리기
    ⑫ 친구 게임 플레이하고 소감 남기기 · 받은 소감 불러오기 (review.js)
-   ⑬ 마지막 게임 업그레이드: 그림·소리 파일까지 게임 폴더째 play/에 올리기 (upgradeHtml · mountUpgrade)
    FINAL_WEEKS에 주차를 넣으면 그 주차 개발일지 작성 화면에 나와요. */
 const FINAL_WEEKS = [5];
 const DEVLOG5 = "devlog/week05.md";
 const F5 = { repo:null, code:"", ver:2, left:[], next:[], fb:[], undo:null };
-const onDevlog5 = () => W.doc && W.doc.path === DEVLOG5 && W.segs.length;
+const onDevlog5 = () => W.doc && (W.doc.path === DEVLOG5 || W.doc.path === UPG_DOC) && W.segs.length;   // 패치노트·게임 소개·올리기는 🏁 마지막 업그레이드 기록에서도 똑같이 써요
 const isPlaceholderGame = h => /<title>\s*게임 준비 중\s*<\/title>/.test(h || "");
 const cellV = c => c ? (c.ro ? c.text : c.val || "").trim() : "";
 const lines = v => String(v || "").split("\n").map(x => x.replace(/^[-*•·]\s*/, "").trim()).filter(x => x && !isBlank(x));
@@ -1778,10 +1778,10 @@ const AG_PATCH = `game-backup.html(처음 게임)과 지금 game.html을 비교�
 [고친 버그] 고친 버그 (하나마다 한 줄)
 [남은 문제] 아직 해결하지 못한 것 (하나마다 한 줄)
 [보완 결과] 내가 고른 제안 | ✅ 잘 됨 / 🔺 조금 됨 / ❌ 안 됨   (고른 것마다 한 줄. 내가 결과를 말하지 않았으면 ❓ 확인 필요)`;
-function putAgInLog(){
+function putAgInLog(text){
   if(!onDevlog5()) return false;
   const c = segUnder(/Antigravity/, s => s.t === "code"); if(!c) return false;
-  c.val = AG_PROMPT; renderSegs(document.getElementById("wrDoc")); markDirty(); return true;
+  c.val = text || AG_PROMPT; renderSegs(document.getElementById("wrDoc")); markDirty(); return true;
 }
 async function dlAgFiles(box){
   const m = box.querySelector("[data-amsg]"); m.textContent = "내 게임과 기획서를 불러오는 중…"; m.className = "wr-status";
@@ -1918,14 +1918,14 @@ async function uploadFinal(ver, code, msg, tool, folder){
   if(!looksGame(code)){ msg.textContent = "게임 코드가 아닌 것 같아요. <html>부터 </html>까지 전체 코드를 넣어 주세요."; msg.className = "wr-status err"; return; }
   if(!onDevlog5()){ msg.textContent = "개발일지를 아직 불러오지 못했어요."; msg.className = "wr-status err"; return; }
   const refs = folder ? [] : localRefs(code);
-  if(refs.length && !confirm(`이 게임은 다른 파일(${refs.slice(0, 3).join(", ")}${refs.length > 3 ? " 등" : ""})을 함께 써요. 여기서는 html 하나만 올라가서 게임이 깨질 수 있어요.\n그림·소리까지 올리려면 13단계 🏁 마지막 게임 업그레이드에서 게임 폴더째 올려요. 그래도 html만 올릴까요?`)) return;
+  if(refs.length && !confirm(`이 게임은 다른 파일(${refs.slice(0, 3).join(", ")}${refs.length > 3 ? " 등" : ""})을 함께 써요. 여기서는 html 하나만 올라가서 게임이 깨질 수 있어요.\n그림·소리까지 올리려면 왼쪽 메뉴 🏁 마지막 업그레이드에서 게임 폴더째 올려요. 그래도 html만 올릴까요?`)) return;
   const info = gameInfo(ver); info.tool = tool; if(folder){ info.files = folder.length; info.assets = true; }
   const what = folder ? "마지막 업그레이드" : "완성 게임";
   if(!lines((ansUnder(/패치노트/, /새로 추가/) || {}).val).length && !lines((ansUnder(/패치노트/, /바뀐 점/) || {}).val).length && !lines((ansUnder(/패치노트/, /고친 버그/) || {}).val).length
-     && !confirm("패치노트(4️⃣)가 비어 있어요. 5단계에서 패치노트를 먼저 받는 걸 추천해요. 그래도 올릴까요?")) return;
+     && !confirm(W.doc.path === UPG_DOC ? "패치노트(3️⃣)가 비어 있어요. 4단계에서 패치노트를 먼저 받는 걸 추천해요. 그래도 올릴까요?" : "패치노트(4️⃣)가 비어 있어요. 5단계에서 패치노트를 먼저 받는 걸 추천해요. 그래도 올릴까요?")) return;
   msg.textContent = `ver${ver} ${what}을 올리는 중…`; msg.className = "wr-status";
   try{
-    if(folder) await putFolder(folder, `${W.w.week}주차 마지막 게임 업그레이드 ver${ver} 올리기 (${tool} · 파일 ${folder.length}개 · 사이트에서)`,
+    if(folder) await putFolder(folder, `${wkName(W.w)} · 게임 업그레이드 ver${ver} 올리기 (${tool} · 파일 ${folder.length}개 · 사이트에서)`,
       (n, all) => { msg.textContent = `ver${ver} 게임 폴더를 올리는 중… 파일 ${n} / ${all}`; });
     else await putFile(GAME_PATH, b64enc(code), `${W.w.week}주차 완성 게임 ver${ver} 올리기 (${tool} · 사이트에서)`);
     await putFile("game.json", b64enc(JSON.stringify(info, null, 2) + "\n"), `게임 소개 저장 (ver${ver})`);
@@ -1936,10 +1936,10 @@ async function uploadFinal(ver, code, msg, tool, folder){
     if(!(await save(true))){ msg.textContent = `ver${ver} 게임은 올렸어요. 개발일지 저장이 안 됐으니 아래 💾 저장하기를 누른 뒤 📮 제출하기로 제출해 주세요.`; msg.className = "wr-status warn"; return; }
     const v = await nextVersion();
     const rr = await gh(`${repoPath()}/releases`, { method:"POST", headers:{ "Content-Type":"application/json" },
-      body:JSON.stringify({ tag_name:`week${W.w.week}-v${v}`, target_commitish:"main", name:`${W.w.week}주차 v${v} 제출 · ${what} ver${ver} (${tool}${folder ? ` · 파일 ${folder.length}개` : ""})`, body:patchMd(ver) }) });
+      body:JSON.stringify({ tag_name:`week${W.w.week}-v${v}`, target_commitish:"main", name:`${wkName(W.w)} v${v} 제출 · ${what} ver${ver} (${tool}${folder ? ` · 파일 ${folder.length}개` : ""})`, body:patchMd(ver) }) });
     if(!rr.ok) throw new Error(`게임은 올렸지만 제출(v${v})은 하지 못했어요. 아래 📮 제출하기를 눌러 주세요.`);
     F5.ver = ver; document.querySelectorAll("#wrFinal [data-fver]").forEach(x => { x.value = ver + 1; }); drawPatchPeek();
-    msg.innerHTML = `🎉 ${folder ? `그림·소리 파일까지 ${folder.length}개를 담은 ` : tool === "Antigravity" ? "Antigravity로 만든 " : ""}${what} <b>ver${ver}</b>을 올리고 <b>${W.w.week}주차 v${v}</b>로 제출했어요. <a href="${hubUrl(W.st)}versions.html" target="_blank" rel="noopener">내 게임 페이지 열기 ↗</a> (반영까지 1~2분 걸릴 수 있어요)`;
+    msg.innerHTML = `🎉 ${folder ? `그림·소리 파일까지 ${folder.length}개를 담은 ` : tool === "Antigravity" ? "Antigravity로 만든 " : ""}${what} <b>ver${ver}</b>을 올리고 <b>${wkName(W.w)} v${v}</b>로 제출했어요. <a href="${hubUrl(W.st)}versions.html" target="_blank" rel="noopener">내 게임 페이지 열기 ↗</a> (반영까지 1~2분 걸릴 수 있어요)`;
     msg.className = "wr-status ok";
   }catch(e){ msg.textContent = e.message || "게임을 올리지 못했어요."; msg.className = "wr-status err"; }
 }
@@ -2021,7 +2021,7 @@ function mountSlot(sl){
   verIn.value = F5.ver + 1;
   sl.querySelector("[data-gfile]").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if(!f) return; code.value = await f.text(); sl.querySelector("[data-gname]").textContent = "📄 " + f.name;
     const refs = localRefs(cleanCode(code.value));
-    if(refs.length){ gmsg.innerHTML = `⚠️ 이 게임은 <b>${esc(refs.slice(0, 3).join(", "))}</b>${refs.length > 3 ? " 등" : ""} 다른 파일을 함께 써요. 여기서는 html 하나만 올라가니, 그림·소리까지 올리려면 <b>13단계 🏁 마지막 게임 업그레이드</b>에서 게임 폴더째 올려요.`; gmsg.className = "wr-status warn"; }
+    if(refs.length){ gmsg.innerHTML = `⚠️ 이 게임은 <b>${esc(refs.slice(0, 3).join(", "))}</b>${refs.length > 3 ? " 등" : ""} 다른 파일을 함께 써요. 여기서는 html 하나만 올라가니, 그림·소리까지 올리려면 왼쪽 메뉴 <b>🏁 마지막 업그레이드</b>에서 게임 폴더째 올려요.`; gmsg.className = "wr-status warn"; }
     else { gmsg.textContent = "📄 파일을 넣었어요. ▶ 미리 해 보기로 끝까지 해 본 다음 올려요."; gmsg.className = "wr-status ok"; } };
   const get = () => { const s = cleanCode(code.value); if(!looksGame(s)){ gmsg.textContent = "게임 코드가 아닌 것 같아요. <html>부터 </html>까지 전체 코드를 넣어 주세요."; gmsg.className = "wr-status err"; return null; } return s; };
   sl.querySelector("[data-gprev]").onclick = () => { const s = get(); if(!s) return; pbox.hidden = false; frame.srcdoc = s; setTimeout(() => frame.focus(), 300); };
@@ -2035,12 +2035,12 @@ function finalBox(lite, st){
   st = st || W.st;
   const gem = `<a href="https://gemini.google.com/" target="_blank" rel="noopener">Gemini ↗</a>`;
   if(lite) return `<section class="wr-ai" id="wrFinal">
-    <div class="wr-ai-title">🚀 내 게임 완성하고 올리기 <span>4주차 게임 → Gemini 보완 → Antigravity로 더 만들기 → 패치노트 → 완성 버전 → 플레이 소감 → 🏁 마지막 업그레이드</span></div>
+    <div class="wr-ai-title">🚀 내 게임 완성하고 올리기 <span>4주차 게임 → Gemini 보완 → Antigravity로 더 만들기 → 패치노트 → 완성 버전 → 플레이 소감</span></div>
     <p class="hint">5주차는 <b>작성하기 화면</b>에서 단계별로 진행해요. 4주차 게임 불러오기부터 완성 버전 올리기, 친구 소감 불러오기까지 한 화면에 있어요.</p>
     <div class="btns"><a class="btn primary" href="#/write/${W.w.week}/${esc(st.repo)}/0">✏️ 작성하기에서 시작하기</a><a class="btn" href="${hubUrl(st)}versions.html#reviews" target="_blank" rel="noopener">🎮 내 게임 페이지 · 받은 소감</a></div>
   </section>`;
   return `<section class="wr-ai" id="wrFinal">
-    <div class="wr-ai-title">🚀 내 게임 완성하고 올리기 <span>4주차 게임 → Gemini 보완 → Antigravity로 더 만들기 → 패치노트 → 완성 버전 → 플레이 소감 → 🏁 마지막 업그레이드</span></div>
+    <div class="wr-ai-title">🚀 내 게임 완성하고 올리기 <span>4주차 게임 → Gemini 보완 → Antigravity로 더 만들기 → 패치노트 → 완성 버전 → 플레이 소감</span></div>
     <p class="wr-label" style="margin:2px 0 6px">🤖 1부 · Gemini로 4주차 게임 보완하기 <span class="hint">멘토 피드백부터 고쳐요</span></p>
     <div class="wr-ai-step"><div class="wr-ai-h"><i>1</i>4주차 게임 불러오기 <span>지금 올라가 있는 내 게임(ver2)</span></div>
       <div class="btns"><button class="btn primary" type="button" data-fload>📥 4주차 게임 불러오기</button></div>
@@ -2140,7 +2140,7 @@ function finalBox(lite, st){
         <li><b>▶ 미리 해 보기</b>로 시작 → 플레이 → 클리어/게임오버 → 다시 하기까지 해 봐요.</li>
         <li>버전 번호를 확인하고 <b>🛸 올리고 제출하기</b>를 눌러요. 내 게임 · 게임 소개(5️⃣) · 패치노트(4️⃣)가 함께 올라가고 5주차로 제출돼요.</li>
       </ol>
-      <p class="hint">💡 여기서는 <b>html 파일 하나만</b> 올라가요. 그림 · 소리 · style.css · script.js 같은 파일을 따로 쓰는 게임은 아래 <b>13단계 🏁 마지막 게임 업그레이드</b>에서 게임 폴더째 올려요. 게임 화면 사진(썸네일)은 6단계 📸 칸에서 바꿀 수 있어요.</p>
+      <p class="hint">💡 여기서는 <b>html 파일 하나만</b> 올라가요. 그림 · 소리 · style.css · script.js 같은 파일을 따로 쓰는 게임은 왼쪽 메뉴 <b>🏁 마지막 업그레이드</b>에서 게임 폴더째 올려요. 게임 화면 사진(썸네일)은 6단계 📸 칸에서 바꿀 수 있어요.</p>
       ${finalSlotHtml(true)}
     </div>
     <div class="wr-ai-step"><div class="wr-ai-h"><i>12</i>친구 게임 플레이하고 소감 남기기 <span>3명 이상</span></div>
@@ -2151,7 +2151,6 @@ function finalBox(lite, st){
       <div class="wr-ai-log" data-vlog></div>
       <p class="hint">마지막으로 <b>6️⃣ 반영? · 🙌 · 🔜 · 🤔 돌아보기</b>를 내 말로 쓰고 💾 저장 → 📮 제출해요.</p>
     </div>
-    ${upgradeHtml()}
   </section>`;
 }
 function mountFinal(){
@@ -2404,34 +2403,216 @@ async function putFolder(files, message, prog){
   }
 }
 
-function upgradeHtml(){
-  return `<div class="wr-ai-step" data-upslot><p class="wr-label" style="margin:2px 0 6px">🏁 3부 · 마지막 게임 업그레이드 <span class="hint">그림·소리·글꼴 파일까지 게임 폴더째 올려요</span></p>
-      <div class="wr-ai-h"><i>13</i>그림·소리 넣고 게임 폴더 통째로 올리기 <span>html 하나 → 게임 폴더 전체</span></div>
-      <p class="hint">6·11단계에서는 <b>html 파일 하나</b>만 올라갔어요. 여기서는 <b>게임 폴더 전체</b>(html + 그림 · 소리 · 글꼴 · css · js)를 올려요. 폴더 모양 그대로 내 게임 주소(<code>play/</code>)에 들어가고, 시작 파일(<code>game.html</code>)은 <code>index.html</code>로 올라가요.</p>
-      <ol class="wr-ai-steps">
-        <li>Antigravity의 같은 프로젝트에서 아래 <b>업그레이드 프롬프트</b>를 보내요. <b>[이번에 하고 싶은 것]</b>은 내 말로 고쳐 써요. 직접 그린 그림·녹음한 소리를 <code>assets</code> 폴더에 넣고 "이 파일로 바꿔 줘"라고 해도 좋아요.</li>
-        <li>폴더의 <b>game.html</b>을 Chrome에서 직접 해 보고, 다 되면 10단계 패치노트를 다시 받아 개발일지 <b>4️⃣</b>에 반영해요.</li>
-        <li><b>📁 게임 폴더 고르기</b>로 바탕 화면의 <b>내 게임 폴더</b>를 통째로 골라요. (폴더를 아래 점선 칸에 끌어다 놓아도 돼요)</li>
-        <li><b>점검 결과</b>에 ⚠️가 없는지 보고, <b>▶ 미리 해 보기</b>로 그림·소리가 잘 나오는지 확인한 다음 <b>🏁 올리고 제출하기</b>를 눌러요.</li>
-      </ol>
+/* 🏁 마지막 업그레이드 기록 (weeks.json의 week 7 · label "🏁 마지막 업그레이드") — 5주차와 따로 쓰는 공간이에요 */
+const UPG_WEEKS = [7];
+const UPG_DOC = "devlog/final-upgrade.md";
+const UPG_MD = `<div align="center">
+
+# 🏁 마지막 게임 업그레이드
+
+### 그림 · 소리까지 넣어서 내 게임 완성하기
+
+\`FINAL\` · \`그림 · 소리 · 글꼴\` · \`게임 폴더째 올리기\`
+
+</div>
+
+5주차까지 만든 게임에 **그림 · 소리 · 글꼴 파일**을 넣어 마지막으로 업그레이드해요.
+이번에는 html 하나가 아니라 **게임 폴더 전체**를 올려서, 친구들이 그림과 소리가 들어간 게임을 플레이할 수 있어요.
+
+> ✏️ **작성 방법:** 위쪽 **🏁 마지막 게임 업그레이드**를 1단계부터 순서대로 따라 해요. 프롬프트·패치노트·게임 소개·넣은 파일 목록은 자동으로 채워져요. 나머지 빈칸은 내 말로 적고 저장(제출)하세요.
+
+---
+
+| 📅 날짜 | 🕹️ 내 게임 제목 | 🏷️ 마지막 버전 |
+|:---:|:---:|:---:|
+|  |  |  |
+
+---
+
+## 1️⃣ 업그레이드 계획
+
+> 무엇을 바꾸면 내 게임이 가장 좋아질지 **3~5개** 골라요. 결과는 업그레이드한 뒤에 적어요.
+> 종류: **그림** / **소리** / **글꼴** / **기능**
+
+| 종류 | 🎨 이렇게 바꿀래요 | 결과 |
+|---|---|:---:|
+| (그림 / 소리 / 글꼴 / 기능) | (예: 주인공 네모를 직접 그린 고양이 그림으로) | (✅ / 🔺 / ❌) |
+|  |  |  |
+|  |  |  |
+|  |  |  |
+
+---
+
+## 🛸 Antigravity 작업 기록
+
+> **🏁 → 3단계**에서 업그레이드 프롬프트를 복사하면 아래 칸에 자동으로 들어가요. (이번에 하고 싶은 것은 내 말로 고쳐 써요)
+
+\`\`\`text
+(Antigravity에게 보낸 업그레이드 프롬프트가 자동으로 들어가요)
+\`\`\`
+
+**🙋 에이전트에게 추가로 요청한 것:**
+
+---
+
+## 2️⃣ 넣은 그림 · 소리 파일
+
+> **🏁 → 5단계**에서 게임 폴더를 고르면 파일 이름이 자동으로 들어가요. 어디에 썼는지, 직접 만들었는지 적어요. 가져온 파일은 **출처**를 꼭 적어요.
+
+| 📁 파일 | 어디에 썼나요 | 직접 만듦 / 가져옴(출처) |
+|---|---|---|
+|  |  |  |
+|  |  |  |
+|  |  |  |
+|  |  |  |
+
+---
+
+## 3️⃣ 📜 패치노트
+
+> **🏁 → 4단계**에서 받은 패치노트를 올리면 채워져요. 게임을 올리면 이 내용이 **게임 페이지(버전별 플레이)**에 그대로 보여요.
+
+**🏷️ 버전:**
+
+**✨ 새로 추가:**
+
+**🔧 바뀐 점:**
+
+**🐞 고친 버그:**
+
+**⚠️ 아직 남은 문제:**
+
+---
+
+## 4️⃣ 게임 소개 (게임 페이지 맨 위에 보여요)
+
+**🕹️ 한 줄 소개:**
+
+**🎯 목표 (이기는 방법):**
+
+| ⌨️ 키 | 동작 |
+|---|---|
+|  |  |
+|  |  |
+
+---
+
+## 🤔 마지막 돌아보기
+
+**🎨 그림 · 소리를 넣고 가장 달라진 점:**
+
+**😅 파일을 다루면서 어려웠던 점과 해결한 방법:**
+
+**🏆 완성한 내 게임에서 가장 자랑하고 싶은 점:**
+
+**🌱 게임을 만들면서 나에 대해 새로 알게 된 점:**
+`;
+const AST_RE = /\.(png|jpe?g|gif|webp|svg|bmp|ico|mp3|wav|ogg|oga|m4a|aac|flac|webm|mp4|ttf|otf|woff2?|glb|gltf)$/i;
+/* 고른 폴더의 그림·소리·글꼴 파일 이름을 개발일지 2️⃣ 표에 넣어요 (이미 있는 이름은 건너뛰어요) */
+function fillAssetTable(){
+  if(!(W.doc && W.doc.path === UPG_DOC && W.segs.length)) return 0;
+  const t = segUnder(/넣은 그림/, s => s.t === "table"); if(!t) return 0;
+  const have = new Set(t.rows.map(r => cellV(r[0])).filter(Boolean)); let n = 0;
+  upFinalList().filter(x => AST_RE.test(x.path)).forEach(x => {
+    if(have.has(x.path)) return; have.add(x.path);
+    let r = t.rows.find(r => r.every(c => c.ro || !(c.val || "").trim())); if(!r){ r = t.head.map(() => ({ ro:false, ph:"", val:"" })); t.rows.push(r); }
+    if(r[0] && !r[0].ro){ r[0].val = x.path; r[0].hl = "new"; n++; }
+  });
+  if(n){ renderSegs(document.getElementById("wrDoc")); markDirty(); }
+  return n;
+}
+function upgradeBox(lite, st){
+  st = st || W.st;
+  const title = `<div class="wr-ai-title">🏁 마지막 게임 업그레이드 <span>지금 게임 내려받기 → 계획 → Antigravity로 그림·소리 넣기 → 패치노트 → 게임 폴더 점검 → 미리 해 보고 올리기</span></div>`;
+  if(lite) return `<section class="wr-ai" id="wrFinal">${title}
+    <p class="hint">마지막 업그레이드는 <b>작성하기 화면</b>에서 단계별로 진행해요. 그림·소리·글꼴 파일까지 <b>게임 폴더째</b> 올릴 수 있어요.</p>
+    <div class="btns"><a class="btn primary" href="#/write/${W.w.week}/${esc(st.repo)}/0">✏️ 작성하기에서 시작하기</a><a class="btn" href="${hubUrl(st)}versions.html" target="_blank" rel="noopener">🎮 내 게임 페이지</a></div>
+  </section>`;
+  return `<section class="wr-ai" id="wrFinal">${title}
+    <p class="hint">5주차까지는 <b>html 파일 하나</b>만 올라갔어요. 여기서는 <b>게임 폴더 전체</b>(html + 그림 · 소리 · 글꼴 · css · js)를 올려요. 폴더 모양 그대로 내 게임 주소(<code>play/</code>)에 들어가고, 시작 파일(<code>game.html</code>)은 <code>index.html</code>로 올라가요.</p>
+    <div class="wr-ai-step"><div class="wr-ai-h"><i>1</i>내 게임 폴더 준비하기 <span>5주차 폴더가 있으면 그대로 써요</span></div>
+      <p class="hint">5주차에 쓰던 <b>내 게임 폴더</b>(바탕 화면의 <code>my-game</code> 등)가 있으면 그대로 써요. 없으면 아래 버튼으로 <b>지금 올라가 있는 게임(game.html)</b>과 <b>기획서.md</b>를 내려받아 새 영어 이름 폴더에 넣고, Antigravity에서 그 폴더로 프로젝트를 열어요.</p>
+      <div class="btns"><button class="btn" type="button" data-agdl>💾 game.html · 기획서.md 내려받기</button></div>
+      <p class="wr-status" data-amsg></p>
+    </div>
+    <div class="wr-ai-step"><div class="wr-ai-h"><i>2</i>업그레이드 계획 세우기 <span>개발일지 1️⃣</span></div>
+      <p class="hint">지금 게임을 해 보고, 무엇을 그림·소리로 바꾸면 가장 좋아질지 아래 개발일지 <b>1️⃣ 업그레이드 계획</b>에 3~5개 적어요. 직접 그린 그림이나 녹음한 소리가 있으면 게임 폴더 안 <code>assets</code> 폴더에 넣어 둬요.</p>
+    </div>
+    <div class="wr-ai-step"><div class="wr-ai-h"><i>3</i>Antigravity에 업그레이드 요청하기 <span>같은 프로젝트에서</span></div>
       <details class="wr-ai-peek"><summary>업그레이드 프롬프트 보기</summary><pre class="wr-ai-out">${esc(UP_PROMPT)}</pre></details>
-      <div class="btns"><button class="btn" type="button" data-upcopy>📋 업그레이드 프롬프트 복사 (Antigravity)</button></div>
+      <div class="btns"><button class="btn primary" type="button" data-upcopy>📋 업그레이드 프롬프트 복사</button></div>
+      <ol class="wr-ai-steps">
+        <li>프로젝트에서 <b>새 대화</b>를 열고 프롬프트를 붙여 넣어요. <b>[이번에 하고 싶은 것]</b>은 1️⃣ 계획을 보고 내 말로 고쳐 써요.</li>
+        <li>직접 만든 파일이 있으면 "assets/cat.png를 주인공 그림으로 써 줘"처럼 파일 이름을 알려 줘요.</li>
+        <li>폴더의 <b>game.html</b>을 더블클릭해 Chrome에서 해 보고, 이상한 곳은 하나씩 말해서 고쳐요.</li>
+      </ol>
+      <p class="hint">복사하면 아래 개발일지 <b>🛸 Antigravity 작업 기록</b>에도 들어가요.</p>
+    </div>
+    <div class="wr-ai-step"><div class="wr-ai-h"><i>4</i>패치노트 받기 <span>같은 대화에서</span></div>
+      <details class="wr-ai-peek"><summary>프롬프트 보기</summary><pre class="wr-ai-out">${esc(AG_PATCH)}</pre></details>
+      <div class="btns"><button class="btn" type="button" data-agpatch>📋 패치노트 요청 프롬프트 복사</button></div>
+      <div class="wr-ai-drop" style="margin-top:10px"><label class="btn primary"><input type="file" accept=".txt,.md,.docx" data-agpfile hidden>📄 patchnote.txt 올리기</label><span data-agpname class="hint" style="margin:0"></span></div>
+      <div class="wr-ai-or">또는 <b>에이전트가 글로 보여 준 패치노트</b>를 복사해서 붙여 넣어요</div>
+      <textarea class="wr-in wr-ai-paste" rows="4" data-agppaste placeholder="[게임 제목] ... [새로 추가] ... 처럼 시작하는 답을 통째로 붙여 넣어요"></textarea>
+      <div class="btns"><button class="btn primary" type="button" data-agpfill>✍️ 붙여 넣은 글을 개발일지에 반영하기</button></div>
+      <p class="wr-status" data-agpmsg></p>
+      <div class="wr-ai-log" data-agplist></div>
+    </div>
+    ${upgradeSlotHtml()}
+    <div class="wr-ai-step"><div class="wr-ai-h"><i>7</i>게임 화면 사진 바꾸기 <span>마을·전시용 썸네일 · 선택</span></div>
+      <div class="wr-thumb" data-thumbbox>
+        <p class="hint">그림이 들어간 게임 화면을 <b>Win + Shift + S</b>로 캡처한 뒤 아래 상자를 누르고 <b>Ctrl + V</b>로 붙여 넣거나, 사진 파일을 골라요.</p>
+        <div class="wr-paste" tabindex="0" data-tpaste>📋 여기를 누르고 Ctrl + V <label class="btn" style="margin-left:8px"><input type="file" accept="image/*" data-tfile hidden>🖼️ 사진 고르기</label></div>
+        <div data-tprev class="wr-tprev"></div>
+        <p class="wr-status" data-tmsg></p>
+      </div>
+      <p class="hint">마지막으로 개발일지 <b>1️⃣ 결과 · 2️⃣ 어디에 썼나요 · 🤔 마지막 돌아보기</b>를 내 말로 쓰고 💾 저장 → 📮 제출해요.</p>
+    </div>
+  </section>`;
+}
+function upgradeSlotHtml(){
+  return `<div class="wr-ai-step" data-upslot><div class="wr-ai-h"><i>5</i>게임 폴더 고르고 점검하기 <span>html + 그림 · 소리 · 글꼴</span></div>
+      <p class="hint"><b>📁 게임 폴더 고르기</b>로 내 게임 폴더를 통째로 골라요. 폴더를 아래 점선 칸에 끌어다 놓아도 돼요. 고른 그림·소리 파일 이름은 개발일지 <b>2️⃣</b>에 자동으로 들어가요.</p>
       <div class="wr-paste wr-updrop" data-updrop>
         <label class="btn primary"><input type="file" webkitdirectory directory multiple hidden data-updir>📁 게임 폴더 고르기</label>
         <label class="btn"><input type="file" multiple hidden data-upfiles>📄 파일 여러 개 고르기 <small>(하위 폴더 없는 게임만)</small></label>
         <div class="hint" style="margin:8px 0 0">또는 게임 폴더를 여기로 끌어다 놓아요 · 폴더를 고르면 브라우저가 "업로드할까요?"라고 물어요 → <b>업로드</b></div>
       </div>
       <div data-uplist></div>
+      <div class="wr-ai-h" style="margin-top:14px"><i>6</i>미리 해 보고 올리기 <span>내 게임 · 게임 소개 · 패치노트가 함께 올라가요</span></div>
       <div class="btns"><button class="btn" type="button" data-upprev disabled>▶ 미리 해 보기</button></div>
       <div class="wr-game-prev" data-upgbox hidden><iframe sandbox="allow-scripts allow-pointer-lock" title="마지막 업그레이드 미리 보기" data-upframe></iframe></div>
       <p class="hint" data-upprevhint hidden>미리 보기는 내 컴퓨터 파일로 보여 줘요. 여기서 안 나오는 그림·소리는 올린 뒤에도 안 나와요. 소리는 한 번 클릭하거나 키를 누른 뒤에 나와요.</p>
       <div class="wr-ver-row"><label class="wr-label" for="f5ver-up">🏷️ 버전 번호</label> ver <input id="f5ver-up" type="number" min="2" max="99" data-fver>
         <label class="wr-label" for="f5tool-up" style="margin-left:10px">🛠 만든 도구</label>
-        <select id="f5tool-up" data-uptool class="wr-sel"><option>Antigravity</option><option>Gemini</option><option value="직접">직접 · 기타</option></select></div>
-      <details class="wr-ai-peek"><summary>📜 함께 올라갈 패치노트 (개발일지 4️⃣에서 고쳐요)</summary><pre class="wr-ai-out" data-fpeek></pre></details>
+        <select id="f5tool-up" data-uptool class="wr-sel"><option>Antigravity</option><option>Gemini</option><option value="직접">직접 · 기타</option></select>
+        <span class="hint" style="margin:0">5주차 마지막 버전 다음 번호예요. 또 고쳐서 올리면 하나씩 올려요.</span></div>
+      <details class="wr-ai-peek"><summary>📜 함께 올라갈 패치노트 (개발일지 3️⃣에서 고쳐요)</summary><pre class="wr-ai-out" data-fpeek></pre></details>
       <div class="btns" style="margin-top:8px"><button class="btn primary" type="button" data-upgo disabled>🏁 마지막 업그레이드 올리고 제출하기</button></div>
       <p class="wr-status" data-upmsg></p>
     </div>`;
+}
+function mountUpgradePage(){
+  const box = document.getElementById("wrFinal"); if(!box || !box.querySelector("[data-upslot]")) return;
+  const $ = s => box.querySelector(s);
+  if(F5.repo !== W.st.repo) Object.assign(F5, { repo:W.st.repo, code:"", ver:2, left:[], next:[], fb:[] });
+  Object.assign(UP, { files:[], skip:[], entry:"", tops:[], issues:[], notes:[], err:"" });
+  mountUpgrade(box);
+  fetchDoc("game.json").then(t => { const m = /ver\s*(\d+)/i.exec((t && JSON.parse(t).ver) || ""); if(m){ F5.ver = +m[1]; const v = $("[data-fver]"); v.value = Math.max(+v.value || 0, F5.ver + 1); drawPatchPeek(); } }).catch(() => {});
+  $("[data-agdl]").onclick = () => dlAgFiles(box);
+  $("[data-agpatch]").onclick = e => copyText(AG_PATCH, e.currentTarget);
+  const agmsg = $("[data-agpmsg]"), aglist = $("[data-agplist]"), agpaste = $("[data-agppaste]");
+  $("[data-agpfile]").onchange = async e => {
+    const f = e.target.files[0]; if(!f) return; e.target.value = ""; $("[data-agpname]").textContent = "📄 " + f.name;
+    try{ agpaste.value = /\.docx$/i.test(f.name) ? await docxText(await f.arrayBuffer()) : await f.text(); }
+    catch(_){ agmsg.textContent = "파일을 읽지 못했어요. 아래 칸에 글을 붙여 넣어 주세요."; agmsg.className = "wr-status err"; return; }
+    runPatch(agpaste.value, agmsg, aglist);
+  };
+  $("[data-agpfill]").onclick = () => runPatch(agpaste.value, agmsg, aglist);
+  const tb = $("[data-thumbbox]"), tp = $("[data-tpaste]");
+  tp.addEventListener("paste", e => { const it = [...(e.clipboardData || {}).items || []].find(x => /^image\//.test(x.type)); if(it){ e.preventDefault(); uploadThumb(it.getAsFile(), tb); } else { const m = tb.querySelector("[data-tmsg]"); m.textContent = "복사한 그림이 없어요. Win + Shift + S로 먼저 캡처해 주세요."; m.className = "wr-status warn"; } });
+  $("[data-tfile]").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if(f) uploadThumb(f, tb); };
+  setTimeout(drawPatchPeek, 600);
 }
 function drawUpList(box){
   const L = box.querySelector("[data-uplist]"), m = box.querySelector("[data-upmsg]");
@@ -2467,12 +2648,13 @@ function mountUpgrade(box){
   $("[data-fver]").value = F5.ver + 1;
   $("[data-fver]").oninput = drawPatchPeek;
   $("[data-fpeek]").closest("details").ontoggle = drawPatchPeek;
-  $("[data-upcopy]").onclick = e => { copyText(UP_PROMPT, e.currentTarget); if(putAgInLog()) setStatus("프롬프트를 개발일지 🛸 Antigravity 작업 기록에 넣었어요. 💾 저장하기를 눌러 주세요", "warn"); };
+  const cp = box.querySelector("[data-upcopy]"); if(cp) cp.onclick = e => { copyText(UP_PROMPT, e.currentTarget); if(putAgInLog(UP_PROMPT)) setStatus("프롬프트를 개발일지 🛸 Antigravity 작업 기록에 넣었어요. 💾 저장하기를 눌러 주세요", "warn"); };
   const take = async raw => {
     if(!raw.length) return;
     m.textContent = `파일 ${raw.length}개를 살펴보는 중…`; m.className = "wr-status";
     $("[data-upgbox]").hidden = true; $("[data-upprevhint]").hidden = true;
     upSet(raw); if(!UP.err) await upCheck(); drawUpList(sl);
+    const n = UP.err ? 0 : fillAssetTable(); if(n) setStatus(`그림·소리 파일 ${n}개를 개발일지 2️⃣에 넣었어요. 💾 저장하기를 눌러 주세요`, "warn");
   };
   $("[data-updir]").onchange = e => { const fs = [...e.target.files].map(f => ({ path:f.webkitRelativePath || f.name, file:f })); e.target.value = ""; take(fs); };
   $("[data-upfiles]").onchange = e => { const fs = [...e.target.files].map(f => ({ path:f.name, file:f })); e.target.value = ""; take(fs); };
@@ -2502,13 +2684,14 @@ function view(n, repo, docIdx){
   const w = findWeek(n), st = findStu(repo);
   if(!w || !st) return `<div class="empty">페이지를 찾을 수 없어요.</div>`;
   const di = Math.min(+docIdx || 0, w.docs.length - 1), d = w.docs[di];
-  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${w.week}주차</a> › <a href="#/week/${w.week}/${esc(st.repo)}">${esc(label(st))}</a> › 작성하기</div>
-    <div class="row-head"><h2>✏️ ${w.week}주차 · ${esc(d.name)} <em>${esc(label(st))}</em></h2></div>
+  return `<div class="crumb"><a href="#/">홈</a> › <a href="#/week/${w.week}">${wkName(w)}</a> › <a href="#/week/${w.week}/${esc(st.repo)}">${esc(label(st))}</a> › 작성하기</div>
+    <div class="row-head"><h2>✏️ ${wkName(w)} · ${esc(d.name)} <em>${esc(label(st))}</em></h2></div>
     ${w.docs.length > 1 ? `<div class="doc-bar">${w.docs.map((x, i) => `<a class="tab ${i === di ? "on" : ""}" href="#/write/${w.week}/${esc(st.repo)}/${i}">${esc(x.name)}</a>`).join("")}</div>` : ""}
     <div id="wrKey"></div>
     ${REVIEW_WEEKS.includes(w.week) ? reviewBox() : ""}
     ${GAME_WEEKS.includes(w.week) && d.path === DEVLOG4 ? gameBox() : ""}
     ${FINAL_WEEKS.includes(w.week) && d.path === DEVLOG5 ? finalBox(false, st) : ""}
+    ${UPG_WEEKS.includes(w.week) && d.path === UPG_DOC ? upgradeBox(false, st) : ""}
     <div class="paper wr"><div id="wrDoc"></div></div>
     ${REVIEW_WEEKS.includes(w.week) && d.path === PLAN_PATH ? picBox() : ""}
     <div class="wr-bar">
@@ -2521,7 +2704,7 @@ function view(n, repo, docIdx){
 function mount(n, repo, docIdx){
   const w = findWeek(n), st = findStu(repo); if(!w || !st) return;
   W.w = w; W.st = st; W.doc = w.docs[Math.min(+docIdx || 0, w.docs.length - 1)];
-  drawKey(); load(); mountReview(); mountPic(); mountGame(); mountFinal();
+  drawKey(); load(); mountReview(); mountPic(); mountGame(); mountFinal(); mountUpgradePage();
   document.getElementById("wrSave").onclick = () => save();
   document.getElementById("wrSubmit").onclick = openSubmit;
 }
@@ -2564,6 +2747,7 @@ function reviewFor(n, repo){ const w = findWeek(n), st = findStu(repo); if(!w) r
   if(REVIEW_WEEKS.includes(w.week)) return reviewBox();
   if(GAME_WEEKS.includes(w.week) && st){ W.w = w; W.st = st; return gameBox(true); }
   if(FINAL_WEEKS.includes(w.week) && st){ W.w = w; W.st = st; return finalBox(true, st); }
+  if(UPG_WEEKS.includes(w.week) && st){ W.w = w; W.st = st; return upgradeBox(true, st); }
   return ""; }
 function mountReviewFor(n, repo){
   const w = findWeek(n), st = findStu(repo); if(!w || !st || !(REVIEW_WEEKS.includes(w.week) || GAME_WEEKS.includes(w.week))) return;   // 5주차는 링크만 있어서 mount가 필요 없어요
